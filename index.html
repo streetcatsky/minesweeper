@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>💣 踩地雷 Minesweeper</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .game-container {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            max-width: 500px;
+            width: 100%;
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 2em;
+        }
+
+        .info-panel {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 10px;
+        }
+
+        .info-item {
+            text-align: center;
+        }
+
+        .info-label {
+            font-size: 0.8em;
+            color: #666;
+            margin-bottom: 5px;
+        }
+
+        .info-value {
+            font-size: 1.5em;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .restart-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 1em;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .restart-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .game-board {
+            display: grid;
+            grid-template-columns: repeat(9, 1fr);
+            gap: 3px;
+            background: #ddd;
+            padding: 3px;
+            border-radius: 10px;
+            margin-bottom: 15px;
+        }
+
+        .cell {
+            aspect-ratio: 1;
+            background: #e8e8e8;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 1.2em;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.1s;
+            user-select: none;
+        }
+
+        .cell:hover:not(.revealed):not(.flagged) {
+            background: #d0d0d0;
+            transform: scale(0.95);
+        }
+
+        .cell.revealed {
+            background: #fff;
+            cursor: default;
+        }
+
+        .cell.mine {
+            background: #ff6b6b;
+        }
+
+        .cell.flagged::after {
+            content: "🚩";
+        }
+
+        .cell.mine.revealed::after {
+            content: "💣";
+        }
+
+        .cell[data-neighbors="1"] { color: #3498db; }
+        .cell[data-neighbors="2"] { color: #2ecc71; }
+        .cell[data-neighbors="3"] { color: #e74c3c; }
+        .cell[data-neighbors="4"] { color: #9b59b6; }
+        .cell[data-neighbors="5"] { color: #f39c12; }
+        .cell[data-neighbors="6"] { color: #1abc9c; }
+        .cell[data-neighbors="7"] { color: #34495e; }
+        .cell[data-neighbors="8"] { color: #7f8c8d; }
+
+        .status {
+            text-align: center;
+            font-size: 1.2em;
+            font-weight: bold;
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 10px;
+        }
+
+        .status.win {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status.lose {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .status.playing {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .level-selector {
+            text-align: center;
+            margin-bottom: 15px;
+        }
+
+        .level-btn {
+            background: #f8f9fa;
+            border: 2px solid #ddd;
+            padding: 8px 16px;
+            margin: 0 5px;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .level-btn.active {
+            background: #667eea;
+            color: white;
+            border-color: #667eea;
+        }
+
+        .instructions {
+            text-align: center;
+            color: #666;
+            font-size: 0.9em;
+            margin-top: 15px;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <h1>💣 踩地雷</h1>
+        
+        <div class="level-selector">
+            <button class="level-btn active" onclick="setLevel('easy')">簡單 9×9</button>
+            <button class="level-btn" onclick="setLevel('medium')">中等 16×16</button>
+            <button class="level-btn" onclick="setLevel('hard')">困難 16×30</button>
+        </div>
+
+        <div class="info-panel">
+            <div class="info-item">
+                <div class="info-label">剩餘地雷</div>
+                <div class="info-value" id="mine-count">10</div>
+            </div>
+            <button class="restart-btn" onclick="initGame()">🔄 重新開始</button>
+            <div class="info-item">
+                <div class="info-label">時間</div>
+                <div class="info-value" id="timer">0</div>
+            </div>
+        </div>
+
+        <div class="game-board" id="board"></div>
+        
+        <div class="status playing" id="status">遊戲進行中... 點擊方塊開始！</div>
+        
+        <div class="instructions">
+            🖱️ 左鍵點擊：揭示方塊 | 🚩 右鍵點擊：標記地雷
+        </div>
+    </div>
+
+    <script>
+        let board = [];
+        let revealed = [];
+        let flagged = [];
+        let mines = [];
+        let gameOver = false;
+        let timer = 0;
+        let timerInterval;
+        let firstClick = true;
+        
+        const levels = {
+            easy: { rows: 9, cols: 9, mines: 10 },
+            medium: { rows: 16, cols: 16, mines: 40 },
+            hard: { rows: 16, cols: 30, mines: 99 }
+        };
+        
+        let currentLevel = 'easy';
+        let { rows, cols, mines: mineCount } = levels[currentLevel];
+
+        function setLevel(level) {
+            currentLevel = level;
+            ({ rows, cols, mines: mineCount } = levels[level]);
+            document.querySelectorAll('.level-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            initGame();
+        }
+
+        function initGame() {
+            clearInterval(timerInterval);
+            timer = 0;
+            gameOver = false;
+            firstClick = true;
+            document.getElementById('timer').textContent = '0';
+            document.getElementById('mine-count').textContent = mineCount;
+            document.getElementById('status').textContent = '遊戲進行中... 點擊方塊開始！';
+            document.getElementById('status').className = 'status playing';
+            
+            board = Array(rows).fill(null).map(() => Array(cols).fill(0));
+            revealed = Array(rows).fill(null).map(() => Array(cols).fill(false));
+            flagged = Array(rows).fill(null).map(() => Array(cols).fill(false));
+            mines = [];
+            
+            renderBoard();
+        }
+
+        function placeMines(excludeRow, excludeCol) {
+            let minesPlaced = 0;
+            while (minesPlaced < mineCount) {
+                const r = Math.floor(Math.random() * rows);
+                const c = Math.floor(Math.random() * cols);
+                
+                if (board[r][c] !== -1 && !(r === excludeRow && c === excludeCol)) {
+                    board[r][c] = -1;
+                    mines.push([r, c]);
+                    minesPlaced++;
+                    
+                    // Update neighbors
+                    for (let dr = -1; dr <= 1; dr++) {
+                        for (let dc = -1; dc <= 1; dc++) {
+                            const nr = r + dr, nc = c + dc;
+                            if (nr >= 0 && nr < rows && nc >= 0 && nc < cols && board[nr][nc] !== -1) {
+                                board[nr][nc]++;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        function renderBoard() {
+            const boardEl = document.getElementById('board');
+            boardEl.innerHTML = '';
+            boardEl.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+            
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    const cell = document.createElement('button');
+                    cell.className = 'cell';
+                    cell.dataset.row = r;
+                    cell.dataset.col = c;
+                    
+                    if (revealed[r][c]) {
+                        cell.classList.add('revealed');
+                        if (board[r][c] === -1) {
+                            cell.classList.add('mine');
+                        } else if (board[r][c] > 0) {
+                            cell.textContent = board[r][c];
+                            cell.dataset.neighbors = board[r][c];
+                        }
+                    } else if (flagged[r][c]) {
+                        cell.classList.add('flagged');
+                    }
+                    
+                    cell.addEventListener('click', () => handleClick(r, c));
+                    cell.addEventListener('contextmenu', (e) => {
+                        e.preventDefault();
+                        handleRightClick(r, c);
+                    });
+                    
+                    boardEl.appendChild(cell);
+                }
+            }
+        }
+
+        function handleClick(r, c) {
+            if (gameOver || revealed[r][c] || flagged[r][c]) return;
+            
+            if (firstClick) {
+                placeMines(r, c);
+                firstClick = false;
+                timerInterval = setInterval(() => {
+                    timer++;
+                    document.getElementById('timer').textContent = timer;
+                }, 1000);
+            }
+            
+            reveal(r, c);
+            renderBoard();
+            checkWin();
+        }
+
+        function reveal(r, c) {
+            if (r < 0 || r >= rows || c < 0 || c >= cols || revealed[r][c]) return;
+            
+            revealed[r][c] = true;
+            
+            if (board[r][c] === -1) {
+                gameOver = true;
+                clearInterval(timerInterval);
+                document.getElementById('status').textContent = '💥 踩到地雷了！遊戲結束';
+                document.getElementById('status').className = 'status lose';
+                // Reveal all mines
+                mines.forEach(([mr, mc]) => revealed[mr][mc] = true);
+                return;
+            }
+            
+            if (board[r][c] === 0) {
+                for (let dr = -1; dr <= 1; dr++) {
+                    for (let dc = -1; dc <= 1; dc++) {
+                        reveal(r + dr, c + dc);
+                    }
+                }
+            }
+        }
+
+        function handleRightClick(r, c) {
+            if (gameOver || revealed[r][c]) return;
+            
+            flagged[r][c] = !flagged[r][c];
+            const flagCount = flagged.flat().filter(f => f).length;
+            document.getElementById('mine-count').textContent = mineCount - flagCount;
+            renderBoard();
+        }
+
+        function checkWin() {
+            let revealedCount = 0;
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    if (revealed[r][c] && board[r][c] !== -1) revealedCount++;
+                }
+            }
+            
+            if (revealedCount === rows * cols - mineCount) {
+                gameOver = true;
+                clearInterval(timerInterval);
+                document.getElementById('status').textContent = `🎉 恭喜通關！用時 ${timer} 秒`;
+                document.getElementById('status').className = 'status win';
+            }
+        }
+
+        // Initialize
+        initGame();
+    </script>
+</body>
+</html>
